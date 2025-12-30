@@ -1,0 +1,27 @@
+# ConnectNet Model Configuration
+model:
+  d_model: 128           # Dimension of embeddings
+  n_heads: 8             # Number of attention heads
+  n_layers: 4            # Number of transformer blocks
+  d_ff: 512              # Feed-forward hidden dimension
+  dropout: 0.1           # Dropout probability
+  positional_encoding: "spatial_2d"
+
+# Training Configuration
+training:
+  batch_size: 256
+  learning_rate: 0.0005
+  num_epochs: 50         # Number of full passes through the dataset
+  weight_decay: 0.01     # Regularization to prevent overfitting
+  gradient_clip: 1.0     # Stabilizes training for deep transformers
+
+# Data Generation Configuration
+data:
+  num_optimal_games: 100000 
+  save_path: "data/training_data.pt"
+
+# Checkpointing & Logging
+checkpoint:
+  save_dir: "checkpoints"
+  save_frequency: 10     # Save model every 10 epochs
+log_dir: "logs"

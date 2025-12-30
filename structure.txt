@@ -1,0 +1,36 @@
+Folder PATH listing
+Volume serial number is FADE-49A8
+C:.
+¦   main.py
+¦   MFRP-4_Connect4_Transformer.md
+¦   play.py
+¦   requirements.txt
+¦   structure.txt
+¦   
++---checkpoints
++---config
+¦       training_config.yaml
+¦       
++---data
++---evaluation
+¦       visualization.py
+¦       __init__.py
+¦       
++---game
+¦       board.py
+¦       minimax.py
+¦       __init__.py
+¦       
++---logs
++---models
+¦       spatial_encoding.py
+¦       transformer.py
+¦       __init__.py
+¦       
++---notebooks
++---tests
++---training
+        data_generation.py
+        trainer.py
+        __init__.py
+        
