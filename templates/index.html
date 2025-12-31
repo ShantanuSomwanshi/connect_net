@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ConnectNet AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root { --google-blue: #4285F4; --google-red: #EA4335; --google-yellow: #FBBC05; }
+        body { font-family: 'Google Sans', sans-serif; background: #f8f9fa; display: flex; flex-direction: column; align-items: center; min-height: 100vh; margin: 0; padding-top: 20px; }
+        .scoreboard { display: flex; gap: 40px; background: white; padding: 15px 30px; border-radius: 50px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .score-label { font-size: 12px; font-weight: 500; text-align: center; }
+        .score-value { font-size: 24px; font-weight: 500; text-align: center; }
+        .label-human { color: var(--google-red); }
+        .label-ai { color: var(--google-yellow); }
+        .turn-indicator { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; color: #5f6368; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; background: #dadce0; }
+        .dot.active-red { background: var(--google-red); box-shadow: 0 0 8px var(--google-red); }
+        .dot.active-yellow { background: var(--google-yellow); box-shadow: 0 0 8px var(--google-yellow); }
+        .game-container { background: white; padding: 25px; border-radius: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .board { display: grid; grid-template-columns: repeat(7, 60px); grid-gap: 10px; background: var(--google-blue); padding: 10px; border-radius: 12px; overflow: hidden; }
+        .cell { width: 60px; height: 60px; background: white; border-radius: 50%; cursor: pointer; position: relative; }
+        
+        /* Piece Colors */
+        .cell.player1 { background: var(--google-red) !important; }
+        .cell.player2 { background: var(--google-yellow) !important; }
+        
+        /* Animation only for the latest move */
+        .cell.drop-anim { animation: drop 0.5s cubic-bezier(0.45, 0.05, 0.55, 0.95); }
+        @keyframes drop { from { transform: translateY(-400px); } to { transform: translateY(0); } }
+
+        .cell.winner { border: 4px solid white; transform: scale(1.1); box-shadow: 0 0 15px white; z-index: 5; }
+        .restart-btn { margin-top: 20px; background: var(--google-blue); color: white; border: none; padding: 12px 30px; border-radius: 24px; cursor: pointer; font-family: inherit; width: 100%; }
+        .status { margin-top: 15px; text-align: center; color: #5f6368; font-weight: 500; height: 20px; }
+    </style>
+</head>
+<body>
+    <div class="scoreboard">
+        <div><div class="score-label label-human">YOU (RED)</div><div class="score-value" id="score-human">0</div></div>
+        <div><div class="score-label label-ai">AI (YELLOW)</div><div class="score-value" id="score-ai">0</div></div>
+    </div>
+    <div class="turn-indicator"><div class="dot" id="turn-dot"></div><span id="turn-text">Your Turn</span></div>
+    <div class="game-container">
+        <div class="board" id="board"></div>
+        <div class="status" id="status"></div>
+        <button class="restart-btn" onclick="resetGame()">Restart Game</button>
+    </div>
+    <script>
+        let board = Array(6).fill().map(() => Array(7).fill(0));
+        let gameActive = true;
+        let scores = { human: 0, ai: 0 };
+        let lastMove = { r: -1, c: -1 }; // Track the latest piece
+
+        function createBoard(winCoords = []) {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            board.forEach((row, r) => row.forEach((cell, c) => {
+                const div = document.createElement('div');
+                div.className = 'cell';
+                if (cell === 1) div.classList.add('player1');
+                if (cell === 2) div.classList.add('player2');
+                if (r === lastMove.r && c === lastMove.c) div.classList.add('drop-anim');
+                if (winCoords.some(coord => coord[0] === r && coord[1] === c)) div.classList.add('winner');
+                div.onclick = () => gameActive && makeMove(c);
+                boardEl.appendChild(div);
+            }));
+        }
+
+        async function makeMove(col) {
+            if (!gameActive || board[0][col] !== 0) return;
+            // Human Turn
+            for (let r = 5; r >= 0; r--) { 
+                if (board[r][col] === 0) { 
+                    board[r][col] = 1; 
+                    lastMove = { r, c: col }; 
+                    break; 
+                } 
+            }
+            createBoard(); setTurn(2);
+
+            // AI Delay
+            setTimeout(async () => {
+                const res = await fetch('/move', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({board, column: col})});
+                const data = await res.json();
+                
+                // Identify AI's specific drop row
+                const newB = data.board;
+                let aiRow = -1;
+                for (let r = 5; r >= 0; r--) {
+                    if (newB[r][data.ai_move] === 2 && board[r][data.ai_move] === 0) { aiRow = r; break; }
+                }
+
+                board = newB;
+                lastMove = { r: aiRow, c: data.ai_move };
+                createBoard(data.coords || []);
+                if (data.terminal) { gameActive = false; end(data.winner); } else { setTurn(1); }
+            }, 1000);
+        }
+
+        function setTurn(p) {
+            const dot = document.getElementById('turn-dot');
+            dot.className = 'dot ' + (p === 1 ? 'active-red' : 'active-yellow');
+            document.getElementById('turn-text').innerText = p === 1 ? "Your Turn (Red)" : "AI is Thinking (Yellow)...";
+        }
+
+        function end(w) {
+            const s = document.getElementById('status');
+            if (w === 1) { s.innerText = "You Won!"; scores.human++; }
+            else if (w === 2) { s.innerText = "AI Won!"; scores.ai++; }
+            else { s.innerText = "It's a Draw!"; }
+            document.getElementById('score-human').innerText = scores.human;
+            document.getElementById('score-ai').innerText = scores.ai;
+        }
+
+        function resetGame() {
+            board = Array(6).fill().map(() => Array(7).fill(0));
+            lastMove = { r: -1, c: -1 };
+            gameActive = true; document.getElementById('status').innerText = "";
+            setTurn(1); createBoard();
+        }
+        createBoard(); setTurn(1);
+    </script>
+</body>
+</html>
